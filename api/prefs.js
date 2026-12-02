@@ -5,12 +5,33 @@
 // income, scheduled payments. These belong to the person, not the device, so
 // they live here rather than in each device's local storage.
 
+import crypto from 'node:crypto';
 import { authorize } from '../lib/plaid.js';
+import { ownerUser } from '../lib/auth.js';
 import { sbHeaders, rest, forUser } from '../lib/db.js';
 
+// The Mac mini's weekly card-offers run (2026-12-02, Shine: add every Chase and Amex offer to every card) saves the
+// offers it added as the owner's "cardOffers" setting, with its own OFFERS_TOKEN. That token can write that one key and
+// nothing else; it cannot read anything.
+const OFFERS_KEY = 'cardOffers';
+function offersWriter(req) {
+  const expected = process.env.OFFERS_TOKEN;
+  const got = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
+  if (!expected || !got) return false;
+  const a = Buffer.from(got), b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export default async function handler(req, res) {
-  const user = await authorize(req, res);
-  if (!user) return;
+  let user;
+  if (offersWriter(req)) {
+    if (req.method !== 'PUT' || req.body?.key !== OFFERS_KEY) return res.status(403).json({ error: 'This key may only save cardOffers.' });
+    user = await ownerUser();
+    if (!user) return res.status(500).json({ error: 'No owner account' });
+  } else {
+    user = await authorize(req, res);
+    if (!user) return;
+  }
 
   try {
     if (req.method === 'GET') {
