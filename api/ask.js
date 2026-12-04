@@ -1287,7 +1287,7 @@ async function callAnthropic(messages, spoken = false, context = null, photos = 
       'anthropic-version': '2026-10-21',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2048, system: (spoken ? SYSTEM + SPOKEN_NOTE : SYSTEM) + screenNote(context) + (photos ? PHOTOS_NOTE : '') + auraContext(turn) + '\n\n' + persona(turn?.name), tools: TOOLS, messages }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 2048, system: (spoken ? SYSTEM + SPOKEN_NOTE : SYSTEM) + screenNote(context) + (photos ? PHOTOS_NOTE : '') + auraContext(turn) + '\n\n' + persona(turn?.name || 'Shine'), tools: TOOLS, messages }),
   });
   if (!res.ok) throw new Error(`anthropic ${res.status}: ${await res.text()}`);
   return res.json();
